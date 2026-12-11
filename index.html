@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#17634f">
+<title>ベトナム語 ことばクイズ</title>
+<style>
+:root{font-family:system-ui,"Yu Gothic UI",sans-serif;color:#182d27;background:#edf5f1;line-height:1.6}
+*{box-sizing:border-box}
+body{margin:0;border-top:6px solid #17634f}
+main{max-width:720px;margin:auto;padding:clamp(16px,4vw,32px)}
+header{margin-bottom:24px}
+h1{font-size:clamp(1.55rem,5vw,2.15rem);margin:0}
+h2,p{margin:0 0 16px}
+header p{color:#47635a;margin:3px 0 0}
+section{background:white;padding:clamp(18px,5vw,36px);border:1px solid #cbded5;border-radius:20px;box-shadow:0 9px 26px #163c2a0a}
+button{font:inherit;font-weight:700;cursor:pointer;border:1px solid #b4c8bf;background:white;color:inherit;border-radius:12px;padding:12px 16px;text-align:left;overflow-wrap:anywhere}
+button:hover:enabled{background:#def0e7}
+button:focus-visible,h2:focus-visible{outline:3px solid #17634f;outline-offset:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.primary{background:#17634f;color:white;border-color:#17634f;text-align:center}
+.primary:hover:enabled{background:#104936}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;color:#47635a;font-weight:700}
+progress{display:block;width:100%;height:10px;accent-color:#17634f;margin-bottom:24px}
+.word{font-size:clamp(1.6rem,6vw,2.4rem);overflow-wrap:anywhere}
+#instruction{margin-bottom:3px}
+#feedback{margin:14px 0 0;font-weight:700}
+#feedback:empty{margin:0}
+.correct{background:#dff4e7;color:#105437;border-color:#428561}
+.wrong{background:#fce7e3;color:#8a2a20;border-color:#b35a4e}
+button:disabled{cursor:default}
+#next{margin-top:16px}
+#score{font-size:clamp(1.25rem,5vw,1.9rem);font-weight:700;color:#17634f}
+@media(max-width:450px){.grid{grid-template-columns:1fr}}
+</style>
+<main>
+  <header>
+    <h1>ベトナム語 ことばクイズ</h1>
+    <p>日常で使う基本単語を４択で練習</p>
+  </header>
+  <section id="start" aria-labelledby="start-title">
+    <h2 id="start-title" tabindex="-1">出題方向を選ぶ</h2>
+    <p>１回につき全20問です。</p>
+    <div class="grid">
+      <button type="button" class="primary" data-mode="0">日本語からベトナム語</button>
+      <button type="button" class="primary" data-mode="1">ベトナム語から日本語</button>
+    </div>
+  </section>
+  <section id="quiz" hidden aria-labelledby="word">
+    <div class="row"><span id="position"></span><span id="mode"></span></div>
+    <progress id="progress" max="20" aria-label="回答済みの問題数"></progress>
+    <p id="instruction"></p>
+    <h2 id="word" class="word" tabindex="-1" aria-describedby="position instruction"></h2>
+    <div id="choices" class="grid"></div>
+    <div id="feedback" role="status" aria-atomic="true"></div>
+    <button type="button" id="next" class="primary" hidden></button>
+  </section>
+  <section id="result" hidden aria-labelledby="result-title">
+    <h2 id="result-title" tabindex="-1">クイズ結果</h2>
+    <p id="score"></p>
+    <div class="grid">
+      <button type="button" id="retry" class="primary">もう一度挑戦</button>
+      <button type="button" id="change">出題方向を選び直す</button>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const words = [
+  ["水", "nước"], ["ご飯（炊いた米）", "cơm"], ["パン", "bánh mì"],
+  ["牛乳", "sữa"], ["コーヒー", "cà phê"], ["砂糖", "đường"],
+  ["塩", "muối"], ["卵", "trứng"], ["魚", "cá"], ["鶏肉", "thịt gà"],
+  ["野菜", "rau"], ["バナナ", "chuối"], ["りんご", "táo"],
+  ["家", "nhà"], ["学校", "trường học"], ["市場", "chợ"],
+  ["病院", "bệnh viện"], ["バス", "xe buýt"],
+  ["自転車", "xe đạp"], ["電話", "điện thoại"]
+];
+const byId = (id) => document.getElementById(id);
+const screens = ["start", "quiz", "result"].map(byId);
+const word = byId("word");
+const choices = byId("choices");
+const feedback = byId("feedback");
+const next = byId("next");
+const progress = byId("progress");
+const modes = ["日本語からベトナム語", "ベトナム語から日本語"];
+const languages = ["ja", "vi"];
+let direction, questions, index, correct, answered;
+
+function shuffled(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function show(screenId) {
+  for (const screen of screens) screen.hidden = screen.id !== screenId;
+}
+
+function start(directionIndex) {
+  direction = directionIndex;
+  questions = shuffled(words);
+  index = 0;
+  correct = 0;
+  progress.max = questions.length;
+  byId("mode").textContent = modes[direction];
+  byId("instruction").textContent = direction === 0
+    ? "この単語のベトナム語を選んでください。"
+    : "この単語の日本語の意味を選んでください。";
+  show("quiz");
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const question = questions[index];
+  const answerIndex = 1 - direction;
+  const distractors = shuffled(words.filter((pair) => pair !== question)).slice(0, 3);
+  answered = false;
+  byId("position").textContent = `第 ${index + 1} 問 / 全 ${questions.length} 問`;
+  progress.value = index;
+  word.textContent = question[direction];
+  word.lang = languages[direction];
+  feedback.textContent = "";
+  next.hidden = true;
+  choices.replaceChildren();
+  for (const pair of shuffled([question, ...distractors])) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = pair[answerIndex];
+    button.lang = languages[answerIndex];
+    button.addEventListener("click", () => answer(button, pair, question, answerIndex));
+    choices.append(button);
+  }
+  word.focus();
+}
+
+function answer(button, pair, question, answerIndex) {
+  if (answered) return;
+  answered = true;
+  const isCorrect = pair === question;
+  if (isCorrect) correct++;
+  for (const choice of choices.children) {
+    choice.disabled = true;
+    if (choice.textContent === question[answerIndex]) choice.classList.add("correct");
+  }
+  if (!isCorrect) button.classList.add("wrong");
+  const solution = document.createElement("span");
+  solution.lang = languages[answerIndex];
+  solution.textContent = question[answerIndex];
+  feedback.replaceChildren(isCorrect ? "正解！ " : "不正解。正解は ", solution, " です。");
+  progress.value = index + 1;
+  next.textContent = index + 1 === questions.length ? "結果を見る" : "次の問題";
+  next.hidden = false;
+  next.focus();
+}
+
+for (const button of document.querySelectorAll("[data-mode]")) {
+  button.addEventListener("click", () => start(Number(button.dataset.mode)));
+}
+next.addEventListener("click", () => {
+  if (!answered) return;
+  index++;
+  if (index < questions.length) {
+    renderQuestion();
+    return;
+  }
+  const percentage = Math.round(correct * 100 / questions.length);
+  byId("score").textContent = `${questions.length}問中 ${correct}問正解（正解率 ${percentage}%）`;
+  show("result");
+  byId("result-title").focus();
+});
+byId("retry").addEventListener("click", () => start(direction));
+byId("change").addEventListener("click", () => {
+  show("start");
+  byId("start-title").focus();
+});
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch((error) => {
+    console.error("オフライン用の準備に失敗しました。", error);
+  });
+}
+</script>
+</html>
+
