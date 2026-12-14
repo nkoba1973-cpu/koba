@@ -1,9 +1,9 @@
 const cachePrefix = "vietnamese-quiz:" + self.registration.scope + ":";
-const cacheName = cachePrefix + "v1";
-const files = ["./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const cacheName = cachePrefix + "v2";
+const files = ["./index.html", "./questions.js", "./app.js", "./style.css", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(files)));
+  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(files.map((file) => new Request(file, {cache: "reload"})))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
@@ -23,3 +23,4 @@ self.addEventListener("fetch", (event) => {
     return (await cache.match(key)) || fetch(request);
   })());
 });
+
